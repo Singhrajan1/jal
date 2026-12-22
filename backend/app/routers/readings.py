@@ -13,6 +13,7 @@ from app.services.alerts import (
 )
 from app.services.importer import import_readings_records
 from app.services.readings import recalculate_meter_consumptions, validate_reading_sequence
+from app.services.realtime import event_bus
 
 router = APIRouter(prefix="/api/readings", tags=["Water Readings"])
 
@@ -34,6 +35,7 @@ def _reading_to_out(r: WaterReading) -> ReadingOut:
         reading_date=r.reading_date,
         remarks=r.remarks,
         is_reset=r.is_reset,
+        source=getattr(r, "source", "manual") or "manual",
         recorded_by=r.recorded_by,
         recorded_by_name=r.recorder.full_name if r.recorder else None,
         created_at=r.created_at,
@@ -123,19 +125,54 @@ def create_reading(
         reading_date=payload.reading_date,
         remarks=payload.remarks.strip() if payload.remarks else None,
         is_reset=payload.is_reset,
+        source=payload.source or "manual",
         recorded_by=current_user.id,
     )
     db.add(reading)
     db.flush()
     recalculate_meter_consumptions(db, meter)
 
+    created_alerts = []
     if is_auto_evaluate_alerts_enabled(db):
         cfg = get_alert_settings(db)
-        evaluate_building_alerts(db, building, reference_date=payload.reading_date, cfg=cfg)
+        created_alerts = evaluate_building_alerts(db, building, reference_date=payload.reading_date, cfg=cfg)
 
     db.commit()
     db.refresh(reading)
-    return _reading_to_out(reading)
+
+    out = _reading_to_out(reading)
+    event_bus.publish(
+        "reading_created",
+        {
+            "id": out.id,
+            "meter_id": out.meter_id,
+            "meter_name": out.meter_name,
+            "building_id": out.building_id,
+            "building_name": out.building_name,
+            "reading_value": out.reading_value,
+            "consumption": out.consumption,
+            "reading_date": out.reading_date.isoformat(),
+            "source": out.source,
+        },
+        building_id=out.building_id,
+    )
+    for a in created_alerts:
+        event_bus.publish(
+            "alert_created",
+            {
+                "id": a.id,
+                "building_id": a.building_id,
+                "building_name": building.name,
+                "event_key": a.event_key or f"alert:{a.id}",
+                "alert_type": a.alert_type,
+                "severity": a.severity,
+                "description": a.description,
+                "status": a.status,
+                "created_at": a.created_at.isoformat() if a.created_at else None,
+            },
+            building_id=a.building_id,
+        )
+    return out
 
 
 @router.put("/{reading_id}", response_model=ReadingOut)

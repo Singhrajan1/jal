@@ -3,8 +3,14 @@
 @tailwind utilities;
 
 @layer base {
-  body {
-    @apply bg-slate-50 text-slate-900 font-sans;
+  html, body {
+    background-color: #F7F5EF;
+    color: #1B1F1A;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  }
+
+  * {
+    border-color: #E8E3D8;
   }
 }
 
@@ -25,6 +31,29 @@
 
 .animate-toast {
   animation: slideInRight 0.22s ease-out forwards;
+}
+
+/* Subtle custom scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: #F7F5EF;
+}
+::-webkit-scrollbar-thumb {
+  background: #CFC6B4;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #9CAF88;
+}
+
+/* Ensure Leaflet map layers stay below modals and navbar */
+.leaflet-container {
+  font-family: 'Inter', system-ui, sans-serif;
+  z-index: 10;
+  border-radius: 1rem;
 }
 
 @media print {

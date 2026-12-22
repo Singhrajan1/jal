@@ -1,6 +1,8 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
+import { SoundProvider } from './context/SoundContext';
+import { RealtimeProvider } from './context/RealtimeContext';
 import ProtectedRoute from './components/ProtectedRoute';
 
 import LandingPage from './pages/LandingPage';
@@ -22,6 +24,10 @@ import ReportsPage from './pages/ReportsPage';
 import TipsPage from './pages/TipsPage';
 import UsersPage from './pages/UsersPage';
 import SettingsPage from './pages/SettingsPage';
+import LiveMonitorPage from './pages/LiveMonitorPage';
+import DistributionMapPage from './pages/DistributionMapPage';
+import TanksPage from './pages/TanksPage';
+import DevicesPage from './pages/DevicesPage';
 import NotFoundPage from './pages/NotFoundPage';
 import UnauthorizedPage from './pages/UnauthorizedPage';
 
@@ -29,8 +35,10 @@ export default function App() {
   return (
     <BrowserRouter>
       <ToastProvider>
-        <AuthProvider>
-          <Routes>
+        <SoundProvider>
+          <AuthProvider>
+            <RealtimeProvider>
+              <Routes>
             <Route path="/" element={<LandingPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
@@ -184,11 +192,45 @@ export default function App() {
                 </ProtectedRoute>
               }
             />
+            <Route
+              path="/live-monitor"
+              element={
+                <ProtectedRoute>
+                  <LiveMonitorPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/distribution"
+              element={
+                <ProtectedRoute>
+                  <DistributionMapPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/tanks"
+              element={
+                <ProtectedRoute>
+                  <TanksPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/devices"
+              element={
+                <ProtectedRoute>
+                  <DevicesPage />
+                </ProtectedRoute>
+              }
+            />
 
             <Route path="/dashboard" element={<Navigate to="/login" replace />} />
             <Route path="*" element={<NotFoundPage />} />
-          </Routes>
-        </AuthProvider>
+              </Routes>
+            </RealtimeProvider>
+          </AuthProvider>
+        </SoundProvider>
       </ToastProvider>
     </BrowserRouter>
   );

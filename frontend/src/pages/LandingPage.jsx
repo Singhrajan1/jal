@@ -64,55 +64,50 @@ export default function LandingPage() {
       </header>
 
       {/* Hero Section */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-navy-950 via-navy-900 to-water-700 text-white">
-        <div className="absolute inset-0 opacity-15 pointer-events-none">
-          <div className="absolute -top-24 -right-24 w-96 h-96 rounded-full bg-tealx-500 blur-3xl" />
-          <div className="absolute bottom-0 left-10 w-80 h-80 rounded-full bg-water-400 blur-3xl" />
-        </div>
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 lg:py-28 grid lg:grid-cols-12 gap-12 items-center">
+      <section className="relative overflow-hidden bg-cream-100 border-b border-cream-300/80 text-ink-900">
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 lg:py-24 grid lg:grid-cols-12 gap-12 items-center">
           <div className="lg:col-span-7">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 border border-white/20 text-xs font-semibold tracking-wide text-water-200 mb-6">
-              <Waves className="w-4 h-4 text-tealx-400" />
-              FutureX 2026 IDEATHON • Team Byte Coders
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-sage-100 border border-sage-200 text-xs font-semibold tracking-wide text-sage-800 mb-6">
+              <Waves className="w-4 h-4 text-sage-700" />
+              Hardware-Ready Real-Time Smart Water Platform
             </div>
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-tight">
+            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-tight text-ink-900">
               Every Drop Counts
             </h1>
-            <p className="text-xl sm:text-2xl font-semibold text-tealx-300 mt-3">
+            <p className="text-xl sm:text-2xl font-semibold text-sage-700 mt-3">
               Save Water, Secure Tomorrow.
             </p>
-            <p className="text-slate-200 text-base sm:text-lg leading-relaxed mt-5 max-w-2xl">
-              JalRakshak empowers schools, colleges, residential societies, offices, and healthcare
-              campuses to track water meters, compute exact daily consumption, flag abnormal usage
-              or possible leakages through transparent rule-based logic, and build measurable
-              conservation habits.
+            <p className="text-ink-600 text-base sm:text-lg leading-relaxed mt-5 max-w-2xl">
+              JalRakshak empowers schools, colleges, residential societies, offices, and campuses
+              to monitor real-time water meters, smart tanks, and geographical pipelines, integrate
+              future ESP32/Arduino/Raspberry Pi sensors seamlessly, and stop leakage early.
             </p>
             <div className="flex flex-wrap items-center gap-4 mt-8">
               <Link
                 to={user ? dashboardPath : '/register'}
-                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-gradient-to-r from-water-500 to-tealx-500 text-white font-semibold shadow-elevated hover:opacity-95 transition"
+                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-sage-400 text-ink-900 font-semibold shadow-card hover:bg-sage-500 hover:text-white transition"
               >
                 Get Started <ArrowRight className="w-4 h-4" />
               </Link>
               <Link
                 to="/login"
-                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-white/10 border border-white/25 text-white font-semibold hover:bg-white/20 transition"
+                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-white border border-cream-300 text-ink-900 font-semibold hover:bg-cream-200 transition"
               >
                 Login to Platform
               </Link>
             </div>
-            <div className="mt-10 grid grid-cols-3 gap-6 pt-8 border-t border-white/15 max-w-lg">
+            <div className="mt-10 grid grid-cols-3 gap-6 pt-8 border-t border-cream-300 max-w-lg">
               <div>
-                <p className="text-2xl font-bold text-white">100%</p>
-                <p className="text-xs text-slate-300 mt-0.5">Rule-Based &amp; Transparent</p>
+                <p className="text-2xl font-bold text-ink-900">HTTP + MQTT</p>
+                <p className="text-xs text-ink-500 mt-0.5">Hardware-Independent IoT</p>
               </div>
               <div>
-                <p className="text-2xl font-bold text-tealx-300">0–100</p>
-                <p className="text-xs text-slate-300 mt-0.5">Conservation Scoring</p>
+                <p className="text-2xl font-bold text-sage-700">Real-Time</p>
+                <p className="text-xs text-ink-500 mt-0.5">Live SSE &amp; Sound Alerts</p>
               </div>
               <div>
-                <p className="text-2xl font-bold text-water-200">SDG 6</p>
-                <p className="text-xs text-slate-300 mt-0.5">Clean Water Aligned</p>
+                <p className="text-2xl font-bold text-tomato-600">SDG 6</p>
+                <p className="text-xs text-ink-500 mt-0.5">Clean Water Aligned</p>
               </div>
             </div>
           </div>

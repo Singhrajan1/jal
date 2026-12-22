@@ -7,6 +7,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from app.config import settings
 from app.init_db import init_database
+from app.iot.adapters.mqtt_adapter import mqtt_service
 from app.routers import (
     alerts,
     assistant,
@@ -14,10 +15,15 @@ from app.routers import (
     buildings,
     conservation,
     dashboard,
+    distribution,
+    events,
+    iot,
     meters,
     readings,
     reports,
     settings as settings_router,
+    system,
+    tanks,
     tips,
     users,
 )
@@ -26,7 +32,9 @@ from app.routers import (
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     init_database(interactive_admin=False)
+    mqtt_service.start()
     yield
+    mqtt_service.stop()
 
 
 app = FastAPI(
@@ -60,6 +68,11 @@ app.include_router(tips.router)
 app.include_router(conservation.router)
 app.include_router(settings_router.router)
 app.include_router(assistant.router)
+app.include_router(iot.router)
+app.include_router(tanks.router)
+app.include_router(distribution.router)
+app.include_router(events.router)
+app.include_router(system.router)
 
 FRONTEND_DIST_DIR = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 FRONTEND_ASSETS_DIR = FRONTEND_DIST_DIR / "assets"

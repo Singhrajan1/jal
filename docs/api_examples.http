@@ -1,0 +1,85 @@
+### JalRakshak IoT & Smart Water API Examples (VS Code REST Client / Postman reference)
+@baseUrl = http://localhost:8000/api
+@deviceToken = jr_dev_REPLACE_WITH_ONE_TIME_DEVICE_TOKEN
+@adminJwt = REPLACE_WITH_ADMIN_JWT
+
+### 1. System Health Check
+GET {{baseUrl}}/system/health
+Authorization: Bearer {{adminJwt}}
+
+### 2. Send Ultrasonic Tank Reading (Physical Sensor)
+POST {{baseUrl}}/iot/telemetry
+Content-Type: application/json
+X-Device-Token: {{deviceToken}}
+
+{
+  "event_id": "esp32-roof-001-20261222-1710",
+  "device_id": "ESP32-ROOF-01",
+  "sensor_id": "ULTRA-01",
+  "sensor_type": "ultrasonic_distance",
+  "value": 16.5,
+  "unit": "cm",
+  "data_source": "sensor",
+  "metadata": {
+    "rssi": -61,
+    "firmware": "1.0.0"
+  }
+}
+
+### 3. Send Water Flow Reading (Bench Simulation)
+POST {{baseUrl}}/iot/telemetry
+Content-Type: application/json
+X-Device-Token: {{deviceToken}}
+
+{
+  "event_id": "sim-flow-001",
+  "device_id": "ESP32-ROOF-01",
+  "sensor_id": "FLOW-01",
+  "sensor_type": "water_flow",
+  "value": 12450.0,
+  "unit": "L",
+  "data_source": "simulation"
+}
+
+### 4. Send Leak Detection Trigger (1 = wet/leak)
+POST {{baseUrl}}/iot/telemetry
+Content-Type: application/json
+X-Device-Token: {{deviceToken}}
+
+{
+  "event_id": "sim-leak-001",
+  "device_id": "ESP32-ROOF-01",
+  "sensor_id": "LEAK-01",
+  "sensor_type": "leak_detection",
+  "value": 1,
+  "unit": "bool",
+  "data_source": "simulation"
+}
+
+### 5. Batch Upload (Offline Buffer Sync)
+POST {{baseUrl}}/iot/telemetry/batch
+Content-Type: application/json
+X-Device-Token: {{deviceToken}}
+
+{
+  "readings": [
+    {
+      "event_id": "batch-001",
+      "device_id": "ESP32-ROOF-01",
+      "sensor_id": "ULTRA-01",
+      "sensor_type": "ultrasonic_distance",
+      "value": 52.0,
+      "unit": "cm",
+      "data_source": "sensor"
+    },
+    {
+      "event_id": "batch-002",
+      "device_id": "ESP32-ROOF-01",
+      "sensor_id": "ULTRA-01",
+      "sensor_type": "ultrasonic_distance",
+      "value": 44.0,
+      "unit": "cm",
+      "data_source": "sensor"
+    }
+  ]
+}

@@ -223,6 +223,7 @@ def import_readings_records(db: Session, filename: str, content: bytes, current_
             reading_date=rd,
             remarks=item["remarks"],
             is_reset=is_reset,
+            source="import",
             recorded_by=current_user.id,
         )
         db.add(reading)

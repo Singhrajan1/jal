@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Droplets,
@@ -9,6 +9,10 @@ import {
   Award,
   ArrowRight,
   Plus,
+  Cpu,
+  WifiOff,
+  Cylinder,
+  Route,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -28,11 +32,13 @@ import LoadingSpinner from '../components/LoadingSpinner';
 import EmptyState from '../components/EmptyState';
 import StatusBadge from '../components/StatusBadge';
 import { useAuth } from '../context/AuthContext';
+import { useRealtime } from '../context/RealtimeContext';
 import { useToast } from '../context/ToastContext';
-import { alertTypeLabel, formatDate, formatWater } from '../utils/format';
+import { alertTypeLabel, dataSourceLabel, formatDate, formatWater } from '../utils/format';
 
 export default function AdminDashboard() {
   const { preferredUnit } = useAuth();
+  const { subscribe } = useRealtime();
   const toast = useToast();
 
   const [loading, setLoading] = useState(true);
@@ -40,31 +46,37 @@ export default function AdminDashboard() {
   const [trends, setTrends] = useState({ daily: [], monthly: [] });
   const [comparison, setComparison] = useState([]);
 
-  useEffect(() => {
-    let active = true;
-    async function load() {
-      setLoading(true);
-      try {
-        const [sumRes, trRes, cmpRes] = await Promise.all([
-          api.get('/dashboard/summary'),
-          api.get('/dashboard/consumption-trends?days=30'),
-          api.get('/dashboard/building-comparison?days=30'),
-        ]);
-        if (!active) return;
-        setSummary(sumRes.data);
-        setTrends(trRes.data);
-        setComparison(cmpRes.data);
-      } catch (err) {
-        toast.error(extractErrorMessage(err, 'Failed to load dashboard data.'));
-      } finally {
-        if (active) setLoading(false);
-      }
+  const fetchDashboard = useCallback(async (showSpinner = false) => {
+    if (showSpinner) setLoading(true);
+    try {
+      const [sumRes, trRes, cmpRes] = await Promise.all([
+        api.get('/dashboard/summary'),
+        api.get('/dashboard/consumption-trends?days=30'),
+        api.get('/dashboard/building-comparison?days=30'),
+      ]);
+      setSummary(sumRes.data);
+      setTrends(trRes.data);
+      setComparison(cmpRes.data);
+    } catch (err) {
+      if (showSpinner) toast.error(extractErrorMessage(err, 'Failed to load dashboard data.'));
+    } finally {
+      if (showSpinner) setLoading(false);
     }
-    load();
-    return () => {
-      active = false;
-    };
   }, [toast]);
+
+  useEffect(() => {
+    fetchDashboard(true);
+  }, [fetchDashboard]);
+
+  // Auto-refresh without page reload on real-time SSE events
+  useEffect(() => {
+    return subscribe(
+      ['reading_created', 'telemetry_received', 'tank_updated', 'distribution_recorded', 'alert_created', 'alert_updated', 'device_updated'],
+      () => {
+        fetchDashboard(false);
+      }
+    );
+  }, [subscribe, fetchDashboard]);
 
   if (loading) {
     return (
@@ -122,51 +134,117 @@ export default function AdminDashboard() {
         </div>
       </div>
 
-      {/* 6 KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 mb-8">
+      {/* 6 Primary KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 mb-4">
         <StatCard
           title="Today's Water Consumption"
           value={formatWater(summary?.today_consumption || 0, preferredUnit)}
           subtitle={todaySubtitle}
           icon={Droplets}
-          accent="water"
+          accent="sage"
         />
         <StatCard
           title="Monthly Water Consumption"
           value={formatWater(summary?.monthly_consumption || 0, preferredUnit)}
           subtitle="Current calendar month total"
           icon={CalendarDays}
-          accent="teal"
+          accent="sage"
         />
         <StatCard
           title="Total Buildings Monitored"
           value={summary?.total_buildings ?? 0}
-          subtitle="Active facilities tracked"
+          subtitle={`${summary?.total_meters ?? 0} water meters tracked`}
           icon={Building2}
           accent="navy"
         />
         <StatCard
-          title="Total Water Meters"
-          value={summary?.total_meters ?? 0}
-          subtitle="Cumulative & direct meters"
-          icon={Gauge}
-          accent="water"
+          title="Registered IoT Devices"
+          value={summary?.total_devices ?? 0}
+          subtitle={`${summary?.active_sensors ?? 0} active sensor(s) configured`}
+          icon={Cpu}
+          accent="sage"
         />
         <StatCard
           title="Active Alerts"
           value={summary?.active_alerts ?? 0}
           subtitle="New & acknowledged conditions"
           icon={AlertTriangle}
-          accent={(summary?.active_alerts || 0) > 0 ? 'rose' : 'emerald'}
+          accent={(summary?.active_alerts || 0) > 0 ? 'tomato' : 'sage'}
         />
         <StatCard
           title="Water Conservation Score"
           value={summary?.conservation_score != null ? `${summary.conservation_score} / 100` : 'N/A'}
           subtitle={summary?.conservation_category || 'Insufficient Data'}
           icon={Award}
-          accent="emerald"
+          accent="sage"
         />
       </div>
+
+      {/* Hardware, Tanks & Distribution Status Strip */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
+        <StatCard
+          title="Disconnected Devices"
+          value={summary?.disconnected_devices ?? 0}
+          subtitle="Devices offline or awaiting heartbeat"
+          icon={WifiOff}
+          accent={(summary?.disconnected_devices || 0) > 0 ? 'tomato' : 'sage'}
+        />
+        <StatCard
+          title="Smart Water Tanks"
+          value={summary?.total_tanks ?? 0}
+          subtitle="Live level monitoring & overflow alerts"
+          icon={Cylinder}
+          accent="navy"
+        />
+        <StatCard
+          title="Possible Water Losses"
+          value={summary?.possible_water_losses ?? 0}
+          subtitle={`${summary?.total_pipelines ?? 0} pipeline(s) tracked • ${summary?.warning_pipelines ?? 0} warning`}
+          icon={Route}
+          accent={(summary?.possible_water_losses || 0) > 0 ? 'tomato' : 'sage'}
+        />
+      </div>
+
+      {/* Live Tank Levels Snapshot */}
+      {summary?.tank_summary?.length > 0 && (
+        <div className="mb-8 bg-white rounded-2xl border border-cream-300/80 p-6 shadow-card">
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <h3 className="text-base font-bold text-ink-900">Current Tank Levels</h3>
+              <p className="text-xs text-ink-500">Live updates via SSE • shows data source for each tank</p>
+            </div>
+            <Link to="/tanks" className="text-xs font-semibold text-sage-700 hover:underline inline-flex items-center gap-1">
+              Manage Tanks <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            {summary.tank_summary.slice(0, 4).map((t) => {
+              const isAlert = ['full', 'overflow', 'empty'].includes(t.status);
+              return (
+                <div key={t.id} className={`p-3.5 rounded-xl border ${isAlert ? 'border-tomato-200 bg-tomato-50/40' : 'border-cream-200 bg-cream-50'}`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-ink-900 truncate">{t.name}</span>
+                    <StatusBadge value={t.status} />
+                  </div>
+                  <div className="mt-2.5 flex items-center gap-2.5">
+                    <div className="flex-1 h-2 bg-cream-200 rounded-full overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all ${isAlert ? 'bg-tomato-500' : 'bg-sage-400'}`}
+                        style={{ width: `${Math.min(100, Math.max(0, t.current_level_pct || 0))}%` }}
+                      />
+                    </div>
+                    <span className="text-xs font-bold tabular-nums text-ink-900">{Number(t.current_level_pct || 0).toFixed(0)}%</span>
+                  </div>
+                  <p className="text-[11px] text-ink-500 mt-1.5 flex items-center justify-between">
+                    <span>{formatWater(t.current_volume_litres, preferredUnit)}</span>
+                    <span>{dataSourceLabel(t.last_data_source)}</span>
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Charts Row */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
@@ -188,15 +266,15 @@ export default function AdminDashboard() {
                 <AreaChart data={dailyData}>
                   <defs>
                     <linearGradient id="waterGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#0284c7" stopOpacity={0.28} />
-                      <stop offset="95%" stopColor="#0284c7" stopOpacity={0.02} />
+                      <stop offset="5%" stopColor="#9CAF88" stopOpacity={0.35} />
+                      <stop offset="95%" stopColor="#9CAF88" stopOpacity={0.03} />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                  <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#64748b' }} tickFormatter={(v) => v.slice(5)} />
-                  <YAxis tick={{ fontSize: 11, fill: '#64748b' }} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E8E3D8" />
+                  <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#666E62' }} tickFormatter={(v) => v.slice(5)} />
+                  <YAxis tick={{ fontSize: 11, fill: '#666E62' }} />
                   <Tooltip formatter={(val) => [`${val} ${preferredUnit}`, 'Consumption']} />
-                  <Area type="monotone" dataKey="displayValue" stroke="#0284c7" strokeWidth={2.5} fill="url(#waterGrad)" />
+                  <Area type="monotone" dataKey="displayValue" stroke="#677B55" strokeWidth={2.5} fill="url(#waterGrad)" />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
@@ -219,11 +297,11 @@ export default function AdminDashboard() {
             <div className="h-72">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={monthlyData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                  <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#64748b' }} />
-                  <YAxis tick={{ fontSize: 11, fill: '#64748b' }} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E8E3D8" />
+                  <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#666E62' }} />
+                  <YAxis tick={{ fontSize: 11, fill: '#666E62' }} />
                   <Tooltip formatter={(val) => [`${val} ${preferredUnit}`, 'Monthly Usage']} />
-                  <Bar dataKey="displayValue" fill="#0d9488" radius={[8, 8, 0, 0]} />
+                  <Bar dataKey="displayValue" fill="#9CAF88" radius={[8, 8, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -249,11 +327,11 @@ export default function AdminDashboard() {
             <div className="h-72">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={comparisonData} layout="vertical" margin={{ left: 16 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                  <XAxis type="number" tick={{ fontSize: 11, fill: '#64748b' }} />
-                  <YAxis dataKey="name" type="category" width={135} tick={{ fontSize: 11, fill: '#334155' }} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E8E3D8" />
+                  <XAxis type="number" tick={{ fontSize: 11, fill: '#666E62' }} />
+                  <YAxis dataKey="name" type="category" width={135} tick={{ fontSize: 11, fill: '#363C34' }} />
                   <Tooltip formatter={(val) => [`${val} ${preferredUnit}`, '30d Consumption']} />
-                  <Bar dataKey="usage" fill="#0f2847" radius={[0, 8, 8, 0]} />
+                  <Bar dataKey="usage" fill="#39462F" radius={[0, 8, 8, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>

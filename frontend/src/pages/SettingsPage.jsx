@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Save, Shield, Sliders, User, Info, Database, Trash2, CheckCircle2, Plus, Upload } from 'lucide-react';
+import { Save, Shield, Sliders, User, Info, Database, Trash2, CheckCircle2, Plus, Upload, Volume2, VolumeX } from 'lucide-react';
 import api, { extractErrorMessage } from '../api/client';
 import Layout from '../components/Layout';
 import LoadingSpinner from '../components/LoadingSpinner';
 import ConfirmDialog from '../components/ConfirmDialog';
 import { useAuth } from '../context/AuthContext';
+import { useSound } from '../context/SoundContext';
 import { useToast } from '../context/ToastContext';
 
 export default function SettingsPage() {
   const { user, refreshUser, refreshSettings, demoStatus, refreshDemoStatus } = useAuth();
+  const { isMuted, toggleMute, playAlertSound } = useSound();
   const isAdmin = user?.role === 'admin';
   const toast = useToast();
 
@@ -441,6 +443,43 @@ export default function SettingsPage() {
             )}
           </div>
         )}
+
+        {/* Notification Sound Preferences */}
+        <div className="bg-white rounded-2xl border border-cream-300/80 p-6 shadow-card flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            {isMuted ? (
+              <VolumeX className="w-5 h-5 text-tomato-600 shrink-0 mt-0.5" />
+            ) : (
+              <Volume2 className="w-5 h-5 text-sage-700 shrink-0 mt-0.5" />
+            )}
+            <div>
+              <h2 className="text-lg font-bold text-ink-900">Alert Sound Preferences</h2>
+              <p className="text-xs text-ink-500 mt-0.5">
+                Sound preference is saved in your browser. Muting never disables backend monitoring or visual notifications.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => playAlertSound(null, 'high', true)}
+              className="px-3.5 py-2 rounded-xl bg-cream-100 border border-cream-300 text-xs font-semibold text-ink-800 hover:bg-cream-200 transition"
+            >
+              Test Chime
+            </button>
+            <button
+              type="button"
+              onClick={toggleMute}
+              className={`px-4 py-2 rounded-xl text-xs font-semibold border transition ${
+                isMuted
+                  ? 'bg-tomato-50 text-tomato-700 border-tomato-200 hover:bg-tomato-100'
+                  : 'bg-sage-400 text-ink-900 border-sage-500/30 hover:bg-sage-500 hover:text-white'
+              }`}
+            >
+              {isMuted ? 'Unmute Sounds' : 'Mute Sounds'}
+            </button>
+          </div>
+        </div>
 
         {/* App Info */}
         <div className="bg-slate-100 rounded-2xl border border-slate-200 p-5 flex items-start gap-3 text-xs text-slate-600">

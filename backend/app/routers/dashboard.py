@@ -1,10 +1,21 @@
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
+from app.config import settings
 from app.database import get_db
 from app.dependencies import get_authorized_building_ids, get_current_user, require_admin
-from app.models import Alert, Building, User, WaterMeter, WaterReading
+from app.models import (
+    Alert,
+    Building,
+    IoTDevice,
+    IoTSensor,
+    Pipeline,
+    User,
+    WaterMeter,
+    WaterReading,
+    WaterTank,
+)
 from app.services.conservation import compute_building_conservation
 from app.services.demo_data import clear_demo_data, detect_demo_data
 
@@ -155,6 +166,46 @@ def dashboard_summary(
         include_staff_count=current_user.role == "admin",
     )
 
+    # Extended hardware-ready dashboard metrics (additive, backward compatible)
+    dev_q = db.query(IoTDevice)
+    sen_q = db.query(IoTSensor)
+    tank_q = db.query(WaterTank)
+    if auth_ids is not None:
+        dev_q = dev_q.filter(IoTDevice.building_id.in_(auth_ids))
+        sen_q = sen_q.filter(IoTSensor.building_id.in_(auth_ids))
+        tank_q = tank_q.filter(WaterTank.building_id.in_(auth_ids))
+
+    devices = dev_q.all()
+    now_utc = datetime.now(timezone.utc).replace(tzinfo=None)
+    disconnected_devices = 0
+    for d in devices:
+        if not d.is_active:
+            continue
+        timeout_sec = max(60.0, d.heartbeat_interval_sec * settings.DEVICE_OFFLINE_MULTIPLIER)
+        if not d.last_seen_at or (now_utc - d.last_seen_at).total_seconds() > timeout_sec:
+            disconnected_devices += 1
+
+    active_sensors = sen_q.filter(IoTSensor.is_active.is_(True)).count()
+    tanks = tank_q.order_by(WaterTank.name.asc()).all()
+    tank_summary = [
+        {
+            "id": t.id,
+            "code": t.code,
+            "name": t.name,
+            "building_id": t.building_id,
+            "current_volume_litres": t.current_volume_litres,
+            "capacity_litres": t.capacity_litres,
+            "current_level_pct": t.current_level_pct,
+            "status": t.status,
+            "last_data_source": t.last_data_source,
+            "last_updated_at": t.last_updated_at,
+        }
+        for t in tanks
+    ]
+    pipelines = db.query(Pipeline).all()
+    possible_water_losses = sum(1 for p in pipelines if p.status == "loss_detected")
+    warning_pipelines = sum(1 for p in pipelines if p.status == "warning")
+
     return {
         "today_consumption": round(today_consumption, 2),
         "latest_reading_date": latest_date,
@@ -168,6 +219,14 @@ def dashboard_summary(
         "recent_readings": recent_readings,
         "recent_alerts": recent_alerts,
         "conservation_summary": conservation_summary,
+        "total_devices": len(devices),
+        "active_sensors": active_sensors,
+        "disconnected_devices": disconnected_devices,
+        "total_tanks": len(tanks),
+        "tank_summary": tank_summary,
+        "total_pipelines": len(pipelines),
+        "possible_water_losses": possible_water_losses,
+        "warning_pipelines": warning_pipelines,
     }
 
 

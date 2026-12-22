@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Eye, Info, RefreshCw } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Eye, Info, RefreshCw, Volume2, VolumeX } from 'lucide-react';
 import api, { extractErrorMessage } from '../api/client';
 import Layout from '../components/Layout';
 import LoadingSpinner from '../components/LoadingSpinner';
@@ -7,11 +7,15 @@ import EmptyState from '../components/EmptyState';
 import StatusBadge from '../components/StatusBadge';
 import Modal from '../components/Modal';
 import Pagination from '../components/Pagination';
+import { useSound } from '../context/SoundContext';
+import { useRealtime } from '../context/RealtimeContext';
 import { useToast } from '../context/ToastContext';
 import { alertTypeLabel, formatDateTime } from '../utils/format';
 
 export default function AlertsPage() {
   const toast = useToast();
+  const { isMuted, toggleMute, playAlertSound, clearPlayedKey } = useSound();
+  const { subscribe } = useRealtime();
 
   const [alerts, setAlerts] = useState([]);
   const [total, setTotal] = useState(0);
@@ -19,7 +23,10 @@ export default function AlertsPage() {
   const pageSize = 15;
 
   const [buildings, setBuildings] = useState([]);
+  const [tanks, setTanks] = useState([]);
   const [buildingId, setBuildingId] = useState('');
+  const [tankId, setTankId] = useState('');
+  const [startDate, setStartDate] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [severityFilter, setSeverityFilter] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
@@ -33,6 +40,7 @@ export default function AlertsPage() {
 
   useEffect(() => {
     api.get('/buildings', { params: { page_size: 200 } }).then((res) => setBuildings(res.data.items || [])).catch(() => {});
+    api.get('/tanks').then((res) => setTanks(res.data || [])).catch(() => {});
   }, []);
 
   const loadAlerts = useCallback(async () => {
@@ -40,6 +48,8 @@ export default function AlertsPage() {
     try {
       const params = { page, page_size: pageSize };
       if (buildingId) params.building_id = buildingId;
+      if (tankId) params.tank_id = tankId;
+      if (startDate) params.start_date = startDate;
       if (statusFilter) params.status = statusFilter;
       if (severityFilter) params.severity = severityFilter;
       if (typeFilter) params.alert_type = typeFilter;
@@ -52,11 +62,15 @@ export default function AlertsPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, buildingId, statusFilter, severityFilter, typeFilter, toast]);
+  }, [page, buildingId, tankId, startDate, statusFilter, severityFilter, typeFilter, toast]);
 
   useEffect(() => {
     loadAlerts();
   }, [loadAlerts]);
+
+  useEffect(() => {
+    return subscribe(['alert_created', 'alert_updated'], () => loadAlerts());
+  }, [subscribe, loadAlerts]);
 
   const handleEvaluate = async () => {
     setEvaluating(true);
@@ -87,6 +101,9 @@ export default function AlertsPage() {
           ? `/alerts/${actionAlert.id}/acknowledge`
           : `/alerts/${actionAlert.id}/resolve`;
       await api.put(endpoint, { resolution_notes: notes.trim() || null });
+      if (actionType === 'resolve') {
+        clearPlayedKey(actionAlert.event_key || `alert:${actionAlert.id}`);
+      }
       toast.success(actionType === 'acknowledge' ? 'Alert acknowledged.' : 'Alert marked as resolved.');
       setActionAlert(null);
       loadAlerts();
@@ -106,14 +123,35 @@ export default function AlertsPage() {
             Deterministic alerts for high consumption, sudden spikes, consecutive leakage patterns, and missing logs
           </p>
         </div>
-        <button
-          onClick={handleEvaluate}
-          disabled={evaluating}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-navy-900 text-white text-sm font-semibold hover:bg-navy-800 transition disabled:opacity-50 self-start"
-        >
-          <RefreshCw className={`w-4 h-4 ${evaluating ? 'animate-spin' : ''}`} />
-          {evaluating ? 'Evaluating Rules...' : 'Run Alert Check'}
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start">
+          <button
+            type="button"
+            onClick={toggleMute}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-sm font-semibold border transition ${
+              isMuted
+                ? 'bg-tomato-50 text-tomato-700 border-tomato-200 hover:bg-tomato-100'
+                : 'bg-sage-100 text-sage-800 border-sage-200 hover:bg-sage-200'
+            }`}
+          >
+            {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+            {isMuted ? 'Sound Muted' : 'Sound Active'}
+          </button>
+          <button
+            type="button"
+            onClick={() => playAlertSound(null, 'high', true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white border border-cream-300 text-ink-800 text-sm font-semibold hover:bg-cream-200 transition"
+          >
+            Test Sound
+          </button>
+          <button
+            onClick={handleEvaluate}
+            disabled={evaluating}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-ink-900 text-cream-100 text-sm font-semibold hover:bg-ink-800 transition disabled:opacity-50"
+          >
+            <RefreshCw className={`w-4 h-4 ${evaluating ? 'animate-spin' : ''}`} />
+            {evaluating ? 'Evaluating...' : 'Run Alert Check'}
+          </button>
+        </div>
       </div>
 
       {/* Transparency Notice */}
@@ -127,11 +165,11 @@ export default function AlertsPage() {
       </div>
 
       {/* Filters */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-card mb-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="bg-white rounded-2xl border border-cream-300/80 p-4 shadow-card mb-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
         <select
           value={buildingId}
           onChange={(e) => { setBuildingId(e.target.value); setPage(1); }}
-          className="px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white"
+          className="px-3 py-2 rounded-xl border border-cream-300 text-sm bg-white"
         >
           <option value="">All Buildings</option>
           {buildings.map((b) => (
@@ -139,9 +177,19 @@ export default function AlertsPage() {
           ))}
         </select>
         <select
+          value={tankId}
+          onChange={(e) => { setTankId(e.target.value); setPage(1); }}
+          className="px-3 py-2 rounded-xl border border-cream-300 text-sm bg-white"
+        >
+          <option value="">All Tanks</option>
+          {tanks.map((t) => (
+            <option key={t.id} value={t.id}>{t.name}</option>
+          ))}
+        </select>
+        <select
           value={statusFilter}
           onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
-          className="px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white"
+          className="px-3 py-2 rounded-xl border border-cream-300 text-sm bg-white"
         >
           <option value="">All Statuses</option>
           <option value="New">New</option>
@@ -151,7 +199,7 @@ export default function AlertsPage() {
         <select
           value={severityFilter}
           onChange={(e) => { setSeverityFilter(e.target.value); setPage(1); }}
-          className="px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white"
+          className="px-3 py-2 rounded-xl border border-cream-300 text-sm bg-white"
         >
           <option value="">All Severities</option>
           <option value="critical">Critical</option>
@@ -162,14 +210,28 @@ export default function AlertsPage() {
         <select
           value={typeFilter}
           onChange={(e) => { setTypeFilter(e.target.value); setPage(1); }}
-          className="px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white"
+          className="px-3 py-2 rounded-xl border border-cream-300 text-sm bg-white"
         >
           <option value="">All Alert Types</option>
+          <option value="tank_full">Tank Full</option>
+          <option value="tank_overflow">Tank Overflow</option>
+          <option value="tank_approaching_full">Approaching Full</option>
+          <option value="tank_low">Tank Low</option>
+          <option value="tank_empty">Tank Empty</option>
+          <option value="pipeline_loss">Pipeline Water Loss</option>
+          <option value="sensor_leak_detected">Leak Sensor Alert</option>
           <option value="high_usage">High Water Usage</option>
           <option value="sudden_increase">Sudden Usage Increase</option>
           <option value="possible_leakage">Possible Leakage</option>
           <option value="missing_readings">Missing Readings</option>
         </select>
+        <input
+          type="date"
+          value={startDate}
+          onChange={(e) => { setStartDate(e.target.value); setPage(1); }}
+          className="px-3 py-2 rounded-xl border border-cream-300 text-sm bg-white"
+          aria-label="Filter from date"
+        />
       </div>
 
       {loading ? (

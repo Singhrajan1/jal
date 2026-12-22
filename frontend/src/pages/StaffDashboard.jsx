@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Building2,
@@ -16,11 +16,13 @@ import LoadingSpinner from '../components/LoadingSpinner';
 import EmptyState from '../components/EmptyState';
 import StatusBadge from '../components/StatusBadge';
 import { useAuth } from '../context/AuthContext';
+import { useRealtime } from '../context/RealtimeContext';
 import { useToast } from '../context/ToastContext';
 import { alertTypeLabel, formatDate, formatWater } from '../utils/format';
 
 export default function StaffDashboard() {
   const { user, preferredUnit } = useAuth();
+  const { subscribe } = useRealtime();
   const toast = useToast();
 
   const [loading, setLoading] = useState(true);
@@ -28,31 +30,34 @@ export default function StaffDashboard() {
   const [buildings, setBuildings] = useState([]);
   const [featuredTip, setFeaturedTip] = useState(null);
 
-  useEffect(() => {
-    let active = true;
-    async function load() {
-      setLoading(true);
-      try {
-        const [sumRes, bRes, tipRes] = await Promise.all([
-          api.get('/dashboard/summary'),
-          api.get('/buildings', { params: { page_size: 200 } }),
-          api.get('/tips/featured'),
-        ]);
-        if (!active) return;
-        setSummary(sumRes.data);
-        setBuildings(bRes.data.items || []);
-        setFeaturedTip(tipRes.data);
-      } catch (err) {
-        toast.error(extractErrorMessage(err, 'Failed to load staff dashboard.'));
-      } finally {
-        if (active) setLoading(false);
-      }
+  const loadStaff = useCallback(async (showSpinner = false) => {
+    if (showSpinner) setLoading(true);
+    try {
+      const [sumRes, bRes, tipRes] = await Promise.all([
+        api.get('/dashboard/summary'),
+        api.get('/buildings', { params: { page_size: 200 } }),
+        api.get('/tips/featured'),
+      ]);
+      setSummary(sumRes.data);
+      setBuildings(bRes.data.items || []);
+      setFeaturedTip(tipRes.data);
+    } catch (err) {
+      if (showSpinner) toast.error(extractErrorMessage(err, 'Failed to load staff dashboard.'));
+    } finally {
+      if (showSpinner) setLoading(false);
     }
-    load();
-    return () => {
-      active = false;
-    };
   }, [toast]);
+
+  useEffect(() => {
+    loadStaff(true);
+  }, [loadStaff]);
+
+  useEffect(() => {
+    return subscribe(
+      ['reading_created', 'telemetry_received', 'tank_updated', 'alert_created', 'alert_updated'],
+      () => loadStaff(false)
+    );
+  }, [subscribe, loadStaff]);
 
   if (loading) {
     return (

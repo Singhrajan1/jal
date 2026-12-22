@@ -9,7 +9,7 @@ os.environ["SECRET_KEY"] = "test-secret-key-for-jalrakshak-unit-tests-12345"
 
 from app.auth import hash_password
 from app.database import Base, get_db
-from app.init_db import ensure_default_settings
+from app.init_db import ensure_default_sensor_types, ensure_default_settings
 from app.main import app
 from app.models import User
 
@@ -33,6 +33,7 @@ def db_session():
     TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine, future=True)
     db = TestingSessionLocal()
     ensure_default_settings(db)
+    ensure_default_sensor_types(db)
     try:
         yield db
     finally:

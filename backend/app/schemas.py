@@ -93,6 +93,8 @@ class BuildingBase(BaseModel):
     floors: int = Field(..., ge=1, le=200)
     assigned_staff_id: Optional[int] = None
     daily_usage_limit: float = Field(..., gt=0, le=10_000_000)
+    latitude: Optional[float] = Field(None, ge=-90.0, le=90.0)
+    longitude: Optional[float] = Field(None, ge=-180.0, le=180.0)
 
 
 class BuildingCreate(BuildingBase):
@@ -116,6 +118,8 @@ class BuildingUpdate(BaseModel):
     floors: Optional[int] = Field(None, ge=1, le=200)
     assigned_staff_id: Optional[int] = None
     daily_usage_limit: Optional[float] = Field(None, gt=0, le=10_000_000)
+    latitude: Optional[float] = Field(None, ge=-90.0, le=90.0)
+    longitude: Optional[float] = Field(None, ge=-180.0, le=180.0)
 
 
 class BuildingOut(BuildingBase):
@@ -174,6 +178,7 @@ class ReadingCreate(BaseModel):
     reading_date: date
     remarks: Optional[str] = Field(None, max_length=500)
     is_reset: bool = False
+    source: Literal["manual", "sensor", "import", "simulation"] = "manual"
 
 
 class ReadingUpdate(BaseModel):
@@ -197,6 +202,7 @@ class ReadingOut(BaseModel):
     reading_date: date
     remarks: Optional[str] = None
     is_reset: bool
+    source: str = "manual"
     recorded_by: Optional[int] = None
     recorded_by_name: Optional[str] = None
     created_at: datetime
@@ -227,6 +233,13 @@ class AlertOut(BaseModel):
     meter_id: Optional[int] = None
     meter_name: Optional[str] = None
     meter_number: Optional[str] = None
+    device_id: Optional[int] = None
+    sensor_id: Optional[int] = None
+    tank_id: Optional[int] = None
+    tank_name: Optional[str] = None
+    pipeline_id: Optional[int] = None
+    pipeline_name: Optional[str] = None
+    event_key: Optional[str] = None
     alert_type: str
     severity: str
     description: str

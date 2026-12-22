@@ -15,6 +15,8 @@ ALLOWED_SETTINGS = {
     "preferred_unit",
     "organization_name",
     "auto_evaluate_alerts",
+    "default_pipeline_loss_pct",
+    "default_pipeline_loss_tolerance_l",
 }
 
 
@@ -40,13 +42,20 @@ def update_settings(
                 detail=f"Unknown setting key: {key}",
             )
         val_str = str(value).strip()
-        if key in ("sudden_increase_threshold_pct", "high_usage_multiplier"):
+        if key in ("sudden_increase_threshold_pct", "high_usage_multiplier", "default_pipeline_loss_pct"):
             try:
                 num = float(val_str)
                 if num <= 0:
                     raise ValueError()
             except ValueError:
                 raise HTTPException(status_code=400, detail=f"{key} must be a positive number.")
+        elif key == "default_pipeline_loss_tolerance_l":
+            try:
+                num = float(val_str)
+                if num < 0:
+                    raise ValueError()
+            except ValueError:
+                raise HTTPException(status_code=400, detail=f"{key} must be a non-negative number.")
         elif key in ("possible_leakage_consecutive_days", "missing_reading_days"):
             try:
                 num = int(float(val_str))

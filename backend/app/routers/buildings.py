@@ -49,6 +49,8 @@ def _enrich_building(db: Session, building: Building, today_dt: date) -> Buildin
         floors=building.floors,
         assigned_staff_id=building.assigned_staff_id,
         daily_usage_limit=building.daily_usage_limit,
+        latitude=building.latitude,
+        longitude=building.longitude,
         created_at=building.created_at,
         assigned_staff_name=building.assigned_staff.full_name if building.assigned_staff else None,
         meter_count=len(meter_ids),
@@ -111,6 +113,8 @@ def create_building(
         floors=payload.floors,
         assigned_staff_id=payload.assigned_staff_id,
         daily_usage_limit=payload.daily_usage_limit,
+        latitude=payload.latitude,
+        longitude=payload.longitude,
     )
     db.add(building)
     db.commit()
